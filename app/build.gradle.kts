@@ -237,7 +237,7 @@ fun downloadFileRetry(url: String, destFile: File, maxRetries: Int = 5) {
 
 registerDownloadTask(
     taskName = "downloadKpimg",
-    srcUrl = "https://github.com/bmax121/KernelPatch/releases/download/$kernelPatchVersion/kpimg-android",
+    srcUrl = "https://raw.githubusercontent.com/kilvz/vibe-APatch/main/kpimg/kpimg-android-custom",
     destPath = "${project.projectDir}/src/main/assets/kpimg",
     project = project
 )
