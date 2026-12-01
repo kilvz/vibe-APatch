@@ -52,7 +52,8 @@ class PatchesViewModel : ViewModel() {
         PATCH_ONLY(R.string.patch_mode_bootimg_patch),
         PATCH_AND_INSTALL(R.string.patch_mode_patch_and_install),
         INSTALL_TO_NEXT_SLOT(R.string.patch_mode_install_to_next_slot),
-        UNPATCH(R.string.patch_mode_uninstall_patch)
+        UNPATCH(R.string.patch_mode_uninstall_patch),
+        INSTALL_BOOTIMG(R.string.patch_mode_install_bootimg)
     }
 
     var bootSlot by mutableStateOf("")
@@ -225,7 +226,9 @@ class PatchesViewModel : ViewModel() {
         }
     }
 
-    private fun extractAndParseBootimg(mode: PatchMode) {
+    // Resolves the live boot slot/device via boot_extract.sh without touching
+    // srcBoot or kimgInfo. Returns false and sets error on failure.
+    private fun resolveBootDevice(mode: PatchMode): Boolean {
         var cmdBuilder = "./boot_extract.sh"
 
         if (mode == PatchMode.INSTALL_TO_NEXT_SLOT) {
@@ -249,11 +252,20 @@ class PatchesViewModel : ViewModel() {
                 result.out.filter { it.startsWith("BOOTIMAGE=") }[0].removePrefix("BOOTIMAGE=")
             Log.i(TAG, "current slot: $bootSlot")
             Log.i(TAG, "current bootimg: $bootDev")
-            srcBoot = FileSystemManager.getLocal().getFile(bootDev)
-            parseBootimg(bootDev)
+            return true
         } else {
             error = result.err.joinToString("\n")
+            return false
         }
+    }
+
+    private fun extractAndParseBootimg(mode: PatchMode) {
+        if (!resolveBootDevice(mode)) {
+            running = false
+            return
+        }
+        srcBoot = FileSystemManager.getLocal().getFile(bootDev)
+        parseBootimg(bootDev)
         running = false
     }
 
@@ -272,6 +284,11 @@ class PatchesViewModel : ViewModel() {
             }
             if (entryMode == PatchMode.PATCH_AND_INSTALL || entryMode == PatchMode.UNPATCH || entryMode == PatchMode.INSTALL_TO_NEXT_SLOT) {
                 extractAndParseBootimg(entryMode)
+            } else if (entryMode == PatchMode.INSTALL_BOOTIMG) {
+                // Resolve only the live boot device: the image to flash is picked
+                // by the user and parsed separately via copyAndParseBootimg, so
+                // srcBoot/kimgInfo must keep describing the picked file.
+                resolveBootDevice(entryMode)
             }
             prepared = true
             return true
@@ -392,6 +409,85 @@ class PatchesViewModel : ViewModel() {
             }
         }
     }
+    // Flashes a user-picked boot image as-is to the live boot partition,
+    // without patching it. Used for images that already carry KernelPatch
+    // (e.g. a pre-patched custom kernel). The current boot image is backed
+    // up first: /data/adb/ap/ori.img is written only when absent (it is the
+    // stock-boot backup the unpatch flow restores); otherwise a timestamped
+    // copy goes to Download/APatch/ so the stock backup is never clobbered.
+    fun doInstallBootImg() {
+        viewModelScope.launch(Dispatchers.IO) {
+            workMutex.withLock {
+                if (!ensurePrepared()) return@withLock
+                if (bootDev.isEmpty()) {
+                    error = "boot device unknown\n"
+                    return@withLock
+                }
+                patching = true
+                try {
+                    patchLog = ""
+                    Log.i(TAG, "starting boot image install...")
+
+                    val logs = object : CallbackList<String>() {
+                        override fun onAddElement(e: String?) {
+                            patchLog += e
+                            Log.i(TAG, "" + e)
+                            patchLog += "\n"
+                        }
+                    }
+                    logs.add("****************************")
+
+                    val downloadDir =
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                    val backupDir = File(downloadDir, "APatch")
+                    val fallbackBackup =
+                        File(backupDir, "boot-backup-${System.currentTimeMillis()}.img").path
+
+                    logs.add("- Backing up current boot image...")
+                    val backup = shell.newJob().add(
+                        "export ASH_STANDALONE=1",
+                        "cd $patchDir",
+                        "if [ -f /data/adb/ap/ori.img ]; then mkdir -p \"$backupDir\" && dd if=\"$bootDev\" of=\"$fallbackBackup\" bs=1M conv=fsync; else mkdir -p /data/adb/ap && dd if=\"$bootDev\" of=/data/adb/ap/ori.img bs=1M conv=fsync; fi",
+                    ).to(logs, logs).exec()
+
+                    if (!backup.isSuccess) {
+                        logs.add(" Boot image backup failed")
+                        error = backup.err.joinToString("\n")
+                        logs.add("****************************")
+                        patching = false
+                        return@launch
+                    }
+
+                    // Reuses the flash_image routine from util_functions.sh:
+                    // refuses images larger than the partition or a read-only
+                    // block device, writes with conv=notrunc,fsync.
+                    logs.add("- Flashing boot image to $bootDev...")
+                    val flash = shell.newJob().add(
+                        "export ASH_STANDALONE=1",
+                        "cd $patchDir",
+                        "./busybox sh -c '. ./util_functions.sh; flash_image \"${srcBoot.path}\" \"$bootDev\"'",
+                    ).to(logs, logs).exec()
+
+                    if (flash.isSuccess) {
+                        logs.add(" Boot image installed")
+                        logs.add("- Reboot to finish the installation...")
+                        needReboot = true
+                        APApplication.markNeedReboot()
+                    } else {
+                        logs.add(" Install failed")
+                        error = flash.err.joinToString("\n")
+                    }
+                    logs.add("****************************")
+
+                    patchdone = true
+                    patching = false
+                } finally {
+                    patching = false
+                }
+            }
+        }
+    }
+
     fun isSuExecutable(): Boolean {
         val suFile = File("/system/bin/su")
         return suFile.exists() && suFile.canExecute()

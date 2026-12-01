@@ -70,6 +70,7 @@ fun InstallModeSelectScreen(navigator: DestinationsNavigator) {
         add(InstallMethod.SelectFile)
         if (hasRoot) add(InstallMethod.DirectInstall)
         if (hasRoot && isAbDevice) add(InstallMethod.DirectInstallToInactiveSlot)
+        if (hasRoot) add(InstallMethod.InstallBootImg)
     }
     var selectedOption by rememberSaveable { mutableStateOf<InstallMethod?>(null) }
     val selectedMethod = selectedOption?.takeIf { it in options && jailbreakBlocked == false }
@@ -81,6 +82,16 @@ fun InstallModeSelectScreen(navigator: DestinationsNavigator) {
             it.data?.data?.let { uri ->
                 selectedBootImage = uri
                 navigator.navigate(PatchesDestination(PatchesViewModel.PatchMode.PATCH_ONLY))
+            }
+        }
+    }
+    val selectInstallImageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) {
+        if (it.resultCode == Activity.RESULT_OK) {
+            it.data?.data?.let { uri ->
+                selectedBootImage = uri
+                navigator.navigate(PatchesDestination(PatchesViewModel.PatchMode.INSTALL_BOOTIMG))
             }
         }
     }
@@ -102,6 +113,12 @@ fun InstallModeSelectScreen(navigator: DestinationsNavigator) {
                 navigator.navigate(PatchesDestination(PatchesViewModel.PatchMode.PATCH_AND_INSTALL))
             }
             InstallMethod.DirectInstallToInactiveSlot -> confirmDialog.showConfirm(dialogTitle, dialogContent)
+            InstallMethod.InstallBootImg -> {
+                selectedBootImage = null
+                selectInstallImageLauncher.launch(Intent(Intent.ACTION_GET_CONTENT).apply {
+                    type = "application/octet-stream"
+                })
+            }
             null -> Unit
         }
     }
@@ -187,4 +204,5 @@ private enum class InstallMethod(@param:StringRes val label: Int) {
     SelectFile(R.string.mode_select_page_select_file),
     DirectInstall(R.string.mode_select_page_patch_and_install),
     DirectInstallToInactiveSlot(R.string.mode_select_page_install_inactive_slot),
+    InstallBootImg(R.string.mode_select_page_install_bootimg),
 }

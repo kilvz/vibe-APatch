@@ -196,7 +196,7 @@ fun Patches(mode: PatchesViewModel.PatchMode) {
 
             LaunchedEffect(selectedBootImage) {
                 val bootImage = selectedBootImage
-                if (mode == PatchesViewModel.PatchMode.PATCH_ONLY && bootImage != null && viewModel.kimgInfo.banner.isEmpty()) {
+                if ((mode == PatchesViewModel.PatchMode.PATCH_ONLY || mode == PatchesViewModel.PatchMode.INSTALL_BOOTIMG) && bootImage != null && viewModel.kimgInfo.banner.isEmpty()) {
                     viewModel.copyAndParseBootimg(bootImage)
                     if (!viewModel.running && viewModel.kimgInfo.banner.isEmpty()) {
                         selectedBootImage = null
@@ -204,7 +204,7 @@ fun Patches(mode: PatchesViewModel.PatchMode) {
                 }
             }
 
-            if (mode == PatchesViewModel.PatchMode.PATCH_ONLY && viewModel.kimgInfo.banner.isEmpty()) {
+            if ((mode == PatchesViewModel.PatchMode.PATCH_ONLY || mode == PatchesViewModel.PatchMode.INSTALL_BOOTIMG) && viewModel.kimgInfo.banner.isEmpty()) {
                 SelectFileButton(
                     text = stringResource(id = R.string.patch_select_bootimg_btn),
                     onSelected = { data, uri ->
@@ -222,7 +222,16 @@ fun Patches(mode: PatchesViewModel.PatchMode) {
                 KernelImageView(viewModel.kimgInfo)
             }
 
-            if (mode != PatchesViewModel.PatchMode.UNPATCH && viewModel.kimgInfo.banner.isNotEmpty()) {
+            if (mode == PatchesViewModel.PatchMode.INSTALL_BOOTIMG && viewModel.kimgInfo.banner.isNotEmpty() && !viewModel.kimgInfo.patched) {
+                WarningCard(
+                    message = stringResource(R.string.patch_install_bootimg_not_patched_warning),
+                    color = colors.warningSubtle,
+                    contentColor = colors.warning,
+                    borderColor = colors.warning.copy(alpha = 0.35f),
+                )
+            }
+
+            if (mode != PatchesViewModel.PatchMode.UNPATCH && mode != PatchesViewModel.PatchMode.INSTALL_BOOTIMG && viewModel.kimgInfo.banner.isNotEmpty()) {
                 APCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                     SwitchItem(
                         icon = Icons.Rounded.Key,
@@ -260,7 +269,7 @@ fun Patches(mode: PatchesViewModel.PatchMode) {
                 }
             }
 
-            if (!viewModel.patching && !viewModel.patchdone && mode != PatchesViewModel.PatchMode.UNPATCH) {
+            if (!viewModel.patching && !viewModel.patchdone && mode != PatchesViewModel.PatchMode.UNPATCH && mode != PatchesViewModel.PatchMode.INSTALL_BOOTIMG) {
                 SelectFileButton(
                     text = stringResource(id = R.string.patch_embed_kpm_btn),
                     variant = APButtonVariant.Tonal,
@@ -272,7 +281,13 @@ fun Patches(mode: PatchesViewModel.PatchMode) {
             }
 
             if (!viewModel.patching && !viewModel.patchdone) {
-                if (mode != PatchesViewModel.PatchMode.UNPATCH) {
+                if (mode == PatchesViewModel.PatchMode.INSTALL_BOOTIMG) {
+                    if (viewModel.kimgInfo.banner.isNotEmpty()) {
+                        StartButton(stringResource(id = R.string.patch_start_install_bootimg_btn)) {
+                            viewModel.doInstallBootImg()
+                        }
+                    }
+                } else if (mode != PatchesViewModel.PatchMode.UNPATCH) {
                     val isKeyReady = !needKey || viewModel.superkey.isNotEmpty()
                     if (isKeyReady) {
                         StartButton(stringResource(id = R.string.patch_start_patch_btn)) {
