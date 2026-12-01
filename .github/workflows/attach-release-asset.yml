@@ -1,0 +1,26 @@
+name: Attach release asset
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach the APK to
+        required: true
+        default: '11289-custom'
+      source_tag:
+        description: Release tag to download the APK from
+        required: true
+        default: '11291'
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download APK from source release and attach to target release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "${{ inputs.source_tag }}" --pattern '*.apk' --dir /tmp/apk
+          APK=$(ls /tmp/apk/*.apk | head -n 1)
+          cp "$APK" "./APatch_${{ inputs.tag }}.apk"
+          gh release upload "${{ inputs.tag }}" "./APatch_${{ inputs.tag }}.apk" --clobber
