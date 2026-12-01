@@ -20,7 +20,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release download "${{ inputs.source_tag }}" --pattern '*.apk' --dir /tmp/apk
+          gh release download "${{ inputs.source_tag }}" --repo kilvz/vibe-APatch --pattern '*.apk' --dir /tmp/apk
           APK=$(ls /tmp/apk/*.apk | head -n 1)
           cp "$APK" "./APatch_${{ inputs.tag }}.apk"
-          gh release upload "${{ inputs.tag }}" "./APatch_${{ inputs.tag }}.apk" --clobber
+          gh release upload "${{ inputs.tag }}" "./APatch_${{ inputs.tag }}.apk" --repo kilvz/vibe-APatch --clobber
