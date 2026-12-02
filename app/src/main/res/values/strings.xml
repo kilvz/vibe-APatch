@@ -361,6 +361,7 @@
     <string name="mode_install_method_select_file_summary">Manually select a boot image file to patch</string>
     <string name="mode_install_method_direct_install_summary">Patch the current boot partition and install directly</string>
     <string name="mode_install_method_inactive_slot_summary">Install to the inactive slot after an OTA update</string>
+    <string name="mode_install_method_install_bootimg_summary">Flash an already-patched boot image as-is</string>
     <string name="action_start_install">Start</string>
     <string name="action_select_file">Select File</string>
     <string name="mode_uninstall_method_all_summary">Restore stock images and remove all related files</string>

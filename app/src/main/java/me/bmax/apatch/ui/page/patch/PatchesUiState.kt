@@ -12,7 +12,8 @@ enum class PatchMode(val sId: Int) {
     PATCH_ONLY(R.string.patch_mode_bootimg_patch),
     PATCH_AND_INSTALL(R.string.patch_mode_patch_and_install),
     INSTALL_TO_NEXT_SLOT(R.string.patch_mode_install_to_next_slot),
-    UNPATCH(R.string.patch_mode_uninstall_patch)
+    UNPATCH(R.string.patch_mode_uninstall_patch),
+    INSTALL_BOOTIMG(R.string.patch_mode_install_bootimg)
 }
 
 @Immutable

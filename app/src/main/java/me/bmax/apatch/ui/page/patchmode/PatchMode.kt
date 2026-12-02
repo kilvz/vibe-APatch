@@ -23,6 +23,10 @@ sealed class InstallMethod {
         override val label = R.string.mode_select_page_install_inactive_slot
     }
 
+    data object InstallBootImg : InstallMethod() {
+        override val label = R.string.mode_select_page_install_bootimg
+    }
+
     abstract val label: Int
 }
 

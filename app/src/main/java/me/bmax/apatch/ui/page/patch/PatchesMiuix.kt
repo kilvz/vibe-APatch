@@ -163,7 +163,7 @@ fun PatchesScreenMiuix(
 
     LaunchedEffect(Unit) {
         viewModel.prepare(mode)
-        if (bootImageUri != null && mode == PatchMode.PATCH_ONLY) {
+        if (bootImageUri != null && (mode == PatchMode.PATCH_ONLY || mode == PatchMode.INSTALL_BOOTIMG)) {
             viewModel.copyAndParseBootimg(bootImageUri)
         }
     }
@@ -256,8 +256,12 @@ fun PatchesScreenMiuix(
                 KernelImageView(uiState.kimgInfo)
             }
 
+            if (mode == PatchMode.INSTALL_BOOTIMG && uiState.kimgInfo.banner.isNotEmpty() && !uiState.kimgInfo.patched) {
+                WarningCard(message = stringResource(R.string.patch_install_bootimg_not_patched_warning))
+            }
+
             // Superkey view
-            if (mode != PatchMode.UNPATCH && uiState.kimgInfo.banner.isNotEmpty()) {
+            if (mode != PatchMode.UNPATCH && mode != PatchMode.INSTALL_BOOTIMG && uiState.kimgInfo.banner.isNotEmpty()) {
                 Card {
                     SwitchItem(
                         icon = Icons.Default.Key,
@@ -282,7 +286,7 @@ fun PatchesScreenMiuix(
             }
 
             // Select slot
-            if (mode != PatchMode.UNPATCH) {
+            if (mode != PatchMode.UNPATCH && mode != PatchMode.INSTALL_BOOTIMG) {
                 uiState.existedExtras.toList().forEach { extra ->
                     ExtraItem(
                         extra = extra,
@@ -406,7 +410,7 @@ private fun BottomButtons(
                 )
             }
 
-            mode == PatchMode.PATCH_ONLY && uiState.kimgInfo.banner.isEmpty() -> {
+            (mode == PatchMode.PATCH_ONLY || mode == PatchMode.INSTALL_BOOTIMG) && uiState.kimgInfo.banner.isEmpty() -> {
                 TextButton(
                     text = stringResource(R.string.patch_select_bootimg_btn),
                     modifier = Modifier
@@ -417,6 +421,17 @@ private fun BottomButtons(
                         val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "*/*" }
                         selectFileLauncher.launch(intent)
                     }
+                )
+            }
+
+            mode == PatchMode.INSTALL_BOOTIMG && uiState.kimgInfo.banner.isNotEmpty() -> {
+                TextButton(
+                    text = stringResource(R.string.patch_start_install_bootimg_btn),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    onClick = { viewModel.doInstallBootImg() }
                 )
             }
 

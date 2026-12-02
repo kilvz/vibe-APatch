@@ -146,7 +146,7 @@ fun PatchesScreenAPatch(
 
     LaunchedEffect(Unit) {
         viewModel.prepare(mode)
-        if (bootImageUri != null && mode == PatchMode.PATCH_ONLY) {
+        if (bootImageUri != null && (mode == PatchMode.PATCH_ONLY || mode == PatchMode.INSTALL_BOOTIMG)) {
             viewModel.copyAndParseBootimg(bootImageUri)
         }
     }
@@ -230,7 +230,13 @@ fun PatchesScreenAPatch(
                 KernelImageViewAPatch(uiState.kimgInfo)
             }
 
-            if (mode != PatchMode.UNPATCH && uiState.kimgInfo.banner.isNotEmpty()) {
+            if (mode == PatchMode.INSTALL_BOOTIMG && uiState.kimgInfo.banner.isNotEmpty() && !uiState.kimgInfo.patched) {
+                WarningCard(
+                    message = stringResource(R.string.patch_install_bootimg_not_patched_warning)
+                )
+            }
+
+            if (mode != PatchMode.UNPATCH && mode != PatchMode.INSTALL_BOOTIMG && uiState.kimgInfo.banner.isNotEmpty()) {
                 APSurface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -257,7 +263,7 @@ fun PatchesScreenAPatch(
                 }
             }
 
-            if (mode != PatchMode.UNPATCH) {
+            if (mode != PatchMode.UNPATCH && mode != PatchMode.INSTALL_BOOTIMG) {
                 uiState.existedExtras.toList().forEach { extra ->
                     ExtraItemAPatch(
                         extra = extra,
@@ -385,7 +391,7 @@ private fun BottomButtonsAPatch(
                 }
             }
 
-            mode == PatchMode.PATCH_ONLY && uiState.kimgInfo.banner.isEmpty() -> {
+            (mode == PatchMode.PATCH_ONLY || mode == PatchMode.INSTALL_BOOTIMG) && uiState.kimgInfo.banner.isEmpty() -> {
                 APButton(
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
@@ -397,6 +403,18 @@ private fun BottomButtonsAPatch(
                     }
                 ) {
                     APText(stringResource(R.string.patch_select_bootimg_btn))
+                }
+            }
+
+            mode == PatchMode.INSTALL_BOOTIMG && uiState.kimgInfo.banner.isNotEmpty() -> {
+                APButton(
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    onClick = { viewModel.doInstallBootImg() }
+                ) {
+                    APText(stringResource(R.string.patch_start_install_bootimg_btn))
                 }
             }
 

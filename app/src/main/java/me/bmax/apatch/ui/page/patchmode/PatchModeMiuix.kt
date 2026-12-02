@@ -69,6 +69,17 @@ fun PatchModeMiuix(viewModel: PatchModeViewModel = viewModel()) {
         }
     }
 
+    val selectInstallImageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.data?.let { uri ->
+                viewModel.onFileSelected(uri)
+                navigator.navigateToPatches(PatchMode.INSTALL_BOOTIMG, uri)
+            }
+        }
+    }
+
     val alertTitle = stringResource(android.R.string.dialog_alert_title)
     val inactiveSlotWarning =
         stringResource(R.string.mode_select_page_install_inactive_slot_warning)
@@ -162,6 +173,7 @@ fun PatchModeMiuix(viewModel: PatchModeViewModel = viewModel()) {
                     if (state.rootAvailable) {
                         add(InstallMethod.DirectInstall)
                         if (state.isAbDevice) add(InstallMethod.DirectInstallToInactiveSlot)
+                        add(InstallMethod.InstallBootImg)
                     }
                 }
             }
@@ -176,6 +188,7 @@ fun PatchModeMiuix(viewModel: PatchModeViewModel = viewModel()) {
                                 is InstallMethod.ExtractOtaUrl -> stringResource(R.string.mode_install_method_ota_url_summary)
                                 is InstallMethod.DirectInstall -> stringResource(R.string.mode_install_method_direct_install_summary)
                                 is InstallMethod.DirectInstallToInactiveSlot -> stringResource(R.string.mode_install_method_inactive_slot_summary)
+                                is InstallMethod.InstallBootImg -> stringResource(R.string.mode_install_method_install_bootimg_summary)
                             },
                             checked = state.selectedOption?.javaClass == option.javaClass,
                             onCheckedChange = { viewModel.onOptionSelected(option) }
@@ -214,6 +227,14 @@ fun PatchModeMiuix(viewModel: PatchModeViewModel = viewModel()) {
 
                             is InstallMethod.DirectInstallToInactiveSlot -> {
                                 confirmDialog.showConfirm(alertTitle, inactiveSlotWarning, true)
+                            }
+
+                            is InstallMethod.InstallBootImg -> {
+                                selectInstallImageLauncher.launch(
+                                    Intent(Intent.ACTION_GET_CONTENT).apply {
+                                        type = "application/octet-stream"
+                                    }
+                                )
                             }
 
                             null -> {}

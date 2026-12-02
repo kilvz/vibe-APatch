@@ -78,6 +78,11 @@ class PatchesViewModel : ViewModel() {
             }
             if (entryMode in listOf(PatchMode.PATCH_AND_INSTALL, PatchMode.UNPATCH, PatchMode.INSTALL_TO_NEXT_SLOT)) {
                 patchEngine.extractAndParseBootimg(entryMode, _uiState.value.superkey)
+            } else if (entryMode == PatchMode.INSTALL_BOOTIMG) {
+                // Resolve only the live boot device: the image to flash is picked
+                // by the user and parsed separately via copyAndParseBootimg, so
+                // srcBoot/kimgInfo must keep describing the picked file.
+                patchEngine.resolveBootDevice()
             }
             prepared = true
             true
@@ -167,6 +172,32 @@ class PatchesViewModel : ViewModel() {
                 } catch (e: Exception) {
                     logBuffer.append("Patch error: ${e.message}\n")
                     _uiState.update { it.copy(error = "Patch error: ${e.message}") }
+                } finally {
+                    logBuffer.flush()
+                    _uiState.update { it.copy(isPatching = false, isPatchDone = true) }
+                }
+            }
+        }
+    }
+
+    fun doInstallBootImg() {
+        viewModelScope.launch(Dispatchers.IO) {
+            actionMutex.withLock {
+                errorBuilder.clear()
+                if (!ensurePrepared()) return@withLock
+                if (_uiState.value.bootDev.isEmpty()) {
+                    _uiState.update { it.copy(error = "boot device unknown") }
+                    return@withLock
+                }
+                logBuffer.clear()
+                _uiState.update { it.copy(isPatching = true) }
+                try {
+                    patchEngine.doInstallBootImg(_uiState.value.bootDev)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logBuffer.append("Install error: ${e.message}\n")
+                    _uiState.update { it.copy(error = "Install error: ${e.message}") }
                 } finally {
                     logBuffer.flush()
                     _uiState.update { it.copy(isPatching = false, isPatchDone = true) }

@@ -213,6 +213,33 @@ class PatchEngine(
         }
     }
 
+    // Resolves the live boot slot/device via boot_extract.sh WITHOUT touching
+    // srcBoot or parsing the live image. Used by INSTALL_BOOTIMG, where the
+    // image to flash is user-picked and parsed separately: srcBoot must keep
+    // describing the picked file, never the live partition.
+    suspend fun resolveBootDevice() = withContext(Dispatchers.IO) {
+        val result = shellForResult(shell, "export ASH_STANDALONE=1", "cd $patchDir", "./busybox sh boot_extract.sh")
+
+        if (result.isSuccess) {
+            val outSlot = result.out.firstOrNull { it.startsWith("SLOT=") }?.removePrefix("SLOT=") ?: ""
+            val outDevLine = result.out.firstOrNull { it.startsWith("BOOTIMAGE=") }
+            if (outDevLine == null) {
+                val message = "No BOOTIMAGE= in boot_extract.sh output"
+                onError(message)
+                throw IOException(message)
+            }
+            val outDev = outDevLine.removePrefix("BOOTIMAGE=")
+
+            Log.i(TAG, "current slot: $outSlot")
+            Log.i(TAG, "current bootimg: $outDev")
+            onStateUpdate { copy(bootSlot = outSlot, bootDev = outDev) }
+        } else {
+            val message = result.err.joinToString("\n").ifBlank { "boot_extract.sh failed" }
+            onError(message)
+            throw IOException(message)
+        }
+    }
+
     suspend fun extractBootFromOta(
         url: String,
         partition: String,
@@ -427,6 +454,61 @@ class PatchEngine(
         } else {
             logs.add(" Unpatched failed")
             onError(errors.joinToString("\n"))
+        }
+        logs.add("****************************")
+    }
+
+    // Flashes a user-picked boot image as-is to the live boot partition,
+    // without patching it. Used for images that already carry KernelPatch
+    // (e.g. a pre-patched custom kernel). The current boot image is backed
+    // up first: /data/adb/ap/ori.img is written only when absent (it is the
+    // stock-boot backup the unpatch flow restores); otherwise a timestamped
+    // copy goes to Download/APatch/ so the stock backup is never clobbered.
+    // srcBoot must point at the picked file (resolveBootDevice, not
+    // extractAndParseBootimg, prepares INSTALL_BOOTIMG for this reason).
+    suspend fun doInstallBootImg(bootDev: String) = withContext(Dispatchers.IO) {
+        Log.i(TAG, "starting boot image install...")
+        val logs = streamShellOutput(onLog)
+        logs.add("****************************")
+
+        val downloadDir =
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val backupDir = File(downloadDir, "APatch")
+        val fallbackBackup =
+            File(backupDir, "boot-backup-${System.currentTimeMillis()}.img").path
+
+        logs.add("- Backing up current boot image...")
+        val backup = shell.newJob().add(
+            "export ASH_STANDALONE=1",
+            "cd $patchDir",
+            "if [ -f /data/adb/ap/ori.img ]; then mkdir -p \"$backupDir\" && dd if=\"$bootDev\" of=\"$fallbackBackup\" bs=1M conv=fsync; else mkdir -p /data/adb/ap && dd if=\"$bootDev\" of=/data/adb/ap/ori.img bs=1M conv=fsync; fi",
+        ).to(logs, logs).exec()
+
+        if (!backup.isSuccess) {
+            logs.add(" Boot image backup failed")
+            onError(backup.err.joinToString("\n"))
+            logs.add("****************************")
+            return@withContext
+        }
+
+        // Reuses the flash_image routine from util_functions.sh: refuses
+        // images larger than the partition or a read-only block device,
+        // writes with conv=notrunc,fsync.
+        logs.add("- Flashing boot image to $bootDev...")
+        val flash = shell.newJob().add(
+            "export ASH_STANDALONE=1",
+            "cd $patchDir",
+            "./busybox sh -c '. ./util_functions.sh; flash_image \"${srcBoot.path}\" \"$bootDev\"'",
+        ).to(logs, logs).exec()
+
+        if (flash.isSuccess) {
+            logs.add(" Boot image installed")
+            logs.add("- Reboot to finish the installation...")
+            onStateUpdate { copy(needReboot = true) }
+            APApplication.markNeedReboot()
+        } else {
+            logs.add(" Install failed")
+            onError(flash.err.joinToString("\n"))
         }
         logs.add("****************************")
     }
