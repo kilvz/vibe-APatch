@@ -154,7 +154,9 @@ private fun sanitizeFileName(name: String): String =
         .ifEmpty { "module.zip" }
 
 fun checkNewVersion(): LatestVersionInfo {
-    val url = "https://api.github.com/repos/bmax121/APatch/releases/latest"
+    // vibe-APatch fork: updates come from Kilv's repo, not upstream bmax121/APatch,
+    // so the custom build (Install boot.img, custom kpimg) is what gets installed.
+    val url = "https://api.github.com/repos/kilvz/vibe-APatch/releases/latest"
     val defaultValue = LatestVersionInfo()
     runCatching {
         apApp.okhttpClient.newCall(okhttp3.Request.Builder().url(url).build()).execute()
@@ -166,7 +168,12 @@ fun checkNewVersion(): LatestVersionInfo {
 
                 val json = org.json.JSONObject(body)
                 val changelog = json.optString("body")
-                val versionCode = json.getInt("name")
+                // Fork releases are tagged "<versionCode>-custom" and may be named
+                // the same way; upstream names releases with the bare versionCode.
+                // Accept both: take the leading integer from name, else tag_name.
+                val versionCode = sequenceOf(json.optString("name"), json.optString("tag_name"))
+                    .mapNotNull { Regex("^\\d+").find(it.trim())?.value?.toIntOrNull() }
+                    .firstOrNull() ?: return defaultValue
 
                 val assets = json.getJSONArray("assets")
                 for (i in 0 until assets.length()) {
