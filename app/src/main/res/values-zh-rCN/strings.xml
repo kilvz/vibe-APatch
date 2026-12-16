@@ -32,7 +32,7 @@
     <string name="learn_more">了解更多</string>
     <string name="patch_set_superkey">设置超级密钥</string>
     <string name="settings">设置</string>
-    <string name="home_working">工作中 😋</string>
+    <string name="home_working">工作中</string>
     <string name="home_patch_next_step">下一步</string>
     <string name="home_not_installed">未安装</string>
     <string name="reboot_bootloader">重启至 Bootloader</string>
@@ -113,6 +113,7 @@
     <string name="kpatch_shadow_path_title">内核补丁</string>
     <string name="home_kpatch_info_title">信息</string>
     <string name="home_ap_cando_reboot">重启</string>
+    <string name="home_kp_reboot_confirm">KernelPatch 已更新，是否立即重启以生效？</string>
     <string name="patch_config_title">修补内核</string>
     <string name="patch_mode_bootimg_patch">修补指定内核镜像</string>
     <string name="patch_mode_patch_and_install">修补当前槽位内核</string>
@@ -249,7 +250,7 @@
     <string name="kpm_update_succ">已更新至 %s，重启后生效</string>
 
     <string name="online_module">在线模块</string>
-    <string name="online_module_title">模块仓库</string>
+    <string name="online_module_title">%1$s仓库</string>
     <string name="online_filter_all">全部</string>
     <string name="online_filter_system">系统模块</string>
     <string name="online_filter_kpm">KPM</string>
@@ -267,8 +268,6 @@
     <string name="online_download_cancelled">已取消下载</string>
     <string name="online_install_failed">安装失败：%d</string>
     <string name="online_downloading">正在下载 %1$s（%2$d%%）</string>
-    <string name="online_apm_title">APModule 模块仓库</string>
-    <string name="online_kpm_title">KPModule 模块仓库</string>
     <string name="online_not_available">该模块暂无可安装的版本</string>
     <string name="online_retry">重试</string>
     <string name="online_detail_failed">加载模块详情失败</string>
@@ -368,4 +367,8 @@
     <string name="patch_ota_extract_action">开始修补</string>
     <string name="patch_ota_done">修补完成</string>
     <string name="patch_error_title">!!错误!!</string>
+    <string name="reboot_download_confirm">重新启动进入 Download 模式？设备将启动到固件刷写界面。</string>
+    <string name="reboot_edl_confirm">重新启动进入 EDL（Emergency Download）模式？屏幕将保持黑屏，只能使用深度刷机工具恢复设备。</string>
+    <string name="webui_download_complete">已下载 %1$s</string>
+    <string name="webui_download_failed">下载失败：%1$s</string>
 </resources>

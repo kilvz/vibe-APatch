@@ -25,7 +25,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -177,7 +179,7 @@ fun PatchesScreenAPatch(
     }
 
     APScaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().imePadding(),
         topBar = {
             APTopBar(
                 title = stringResource(R.string.patch_config_title),
@@ -319,7 +321,8 @@ fun PatchesScreenAPatch(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(APatchTheme.colors.surface.copy(alpha = 0.8f)),
+                .background(APatchTheme.colors.surface.copy(alpha = 0.8f))
+                .safeDrawingPadding(),
             contentAlignment = Alignment.Center
         ) {
             APCircularProgress()
@@ -459,52 +462,49 @@ private fun ExtraConfigDialogAPatch(
     var args by remember { mutableStateOf(kpmInfo.args) }
 
     APDialog(onDismissRequest = onDismiss) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp)
+        APText(
+            text = stringResource(R.string.kpm_control_dialog_title),
+            style = APatchTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(bottom = 14.dp),
+        )
+        APTextField(
+            value = event,
+            label = stringResource(R.string.patch_item_extra_event),
+            onValueChange = { event = it },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        APTextField(
+            value = args,
+            label = stringResource(id = R.string.patch_item_extra_args),
+            onValueChange = { args = it },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(18.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+        ) {
+            APButton(
+                onClick = onDismiss,
+                variant = APButtonVariant.Secondary,
             ) {
-                APText(
-                    text = stringResource(R.string.kpm_control_dialog_title),
-                    style = APatchTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.height(16.dp))
-                APTextField(
-                    value = event,
-                    label = stringResource(R.string.patch_item_extra_event),
-                    onValueChange = { event = it },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(12.dp))
-                APTextField(
-                    value = args,
-                    label = stringResource(id = R.string.patch_item_extra_args),
-                    onValueChange = { args = it },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    APButton(onClick = onDismiss, variant = APButtonVariant.Ghost) {
-                        APText(stringResource(android.R.string.cancel))
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    APButton(
-                        onClick = {
-                            kpmInfo.event = event
-                            kpmInfo.args = args
-                            onDismiss()
-                        }
-                    ) {
-                        APText(stringResource(android.R.string.ok))
-                    }
-                }
+                APText(stringResource(android.R.string.cancel), style = APatchTheme.typography.labelLarge)
             }
+            APButton(
+                onClick = {
+                    kpmInfo.event = event
+                    kpmInfo.args = args
+                    onDismiss()
+                },
+                variant = APButtonVariant.Primary,
+            ) {
+                APText(stringResource(android.R.string.ok), style = APatchTheme.typography.labelLarge)
+            }
+        }
     }
 }
 
