@@ -23,3 +23,6 @@ tools/** binary
 # Help GitHub detect languages
 native/jni/external/** linguist-vendored
 native/jni/systemproperties/** linguist-language=C++
+
+# kpimg is a binary blob, never normalize line endings
+kpimg/** binary
